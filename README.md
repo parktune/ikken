@@ -93,10 +93,11 @@ requirements/            요구사항
 요청할 때만 만든다. 자세한 규칙은 `profiles/default/guide/confluence.md` 에 있다.
 
 ```bash
-python3 scripts/embed.py page.html     # → page.confluence.html (붙여 넣을 것) + page.csp-host.html (로컬 점검용)
+python3 scripts/embed.py page.html --block cases --measure --click "#pick button"   # → page.cases.confluence.html + 권장 높이
+python3 scripts/embed.py page.html     # 페이지 전체 (지시가 있을 때만) → page.confluence.html + page.csp-host.html
 ```
 
-"Advanced HTML & Iframe Embed" 매크로에 `page.confluence.html` 원문을 붙이고 Height 를 1000 으로 둔다. 파일은 2 MB 미만이어야 한다.
+블로그 · 페이지에는 만져 볼 패널만 `data-block` 블록으로 넣는다. "Advanced HTML & Iframe Embed" 매크로에 블록 변환본을 붙이고 Height 를 `--measure` 가 권한 값으로 둔다 — 블록 안에 스크롤바가 생기지 않는다. 글(요약 · 입력)은 본문의 info 패널에 쓴다. 파일은 2 MB 미만이어야 한다.
 
 ## 브라우저 점검
 

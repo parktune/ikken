@@ -45,6 +45,7 @@
 
 - 일반 버전은 제한이 없지만 5 MB 를 넘으면 샘플을 줄인다.
 - Confluence 버전은 2 MB 미만이어야 한다(`confluence.md`).
+- 블로그 · 페이지용 임베드 블록은 `embed.py --block <이름> --measure --click <상태 버튼>` 의 `ok` 가 true 여야 한다 — 폭 680 · 760 · 1000 · 1400, 모든 상태에서 매크로 높이 안에 세로 스크롤이 없다(`confluence.md` 「붙이는 곳」).
 
 ## 학습용 playground 추가 점검
 

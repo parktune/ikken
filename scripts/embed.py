@@ -33,6 +33,36 @@ RUNTIME = r"""
   var em = q.get('embed'); var on = em === '1' ? true : em === '0' ? false : inFrame;
   if (!on) return;
   root.classList.add('embed');
+  /* 블록 모드 (embed.py --block NAME): data-block=NAME 요소만 남기고, 문서는 내용 높이 그대로 — 안쪽 스크롤 없음.
+     매크로 높이는 embed.py --measure 가 잰 값으로 준다 (guide/confluence.md 「임베드 블록」) */
+  var BLK = window.IKKEN_BLOCK || null;
+  if (BLK) {
+    root.classList.add('ikblock');
+    var bst = document.createElement('style');
+    bst.textContent = 'html.ikblock,html.ikblock body{height:auto!important;overflow:visible!important}' +
+      'html.ikblock .wrap,html.ikblock main,html.ikblock #app{height:auto!important;overflow:visible!important;max-width:none!important}' +
+      'html.ikblock body{padding:0!important} html.ikblock .wrap{padding:4px 6px!important}';
+    document.head.appendChild(bst);
+    addEventListener('DOMContentLoaded', function(){
+      var el = document.querySelector('[data-block="' + BLK + '"]'); if (!el) return;
+      for (var n = el; n && n !== document.body; n = n.parentElement) {
+        var sib = n.parentElement ? n.parentElement.children : [];
+        for (var i = 0; i < sib.length; i++) {
+          var c = sib[i];
+          if (c === n || /^(SCRIPT|STYLE|TEMPLATE)$/.test(c.tagName)) continue;
+          var pos = getComputedStyle(c).position;
+          if (pos === 'fixed') continue;          /* tooltip · lightbox 같은 떠 있는 요소는 남긴다 */
+          c.style.display = 'none';
+        }
+        if (n.parentElement && n.parentElement !== document.body) { n.parentElement.style.margin = '0'; }
+      }
+      el.style.marginTop = '0';
+    });
+    /* same-origin host 면 iframe 높이를 내용에 맞춘다 (Confluence 는 cross-origin — 매크로 높이로 준다) */
+    var fe0 = null; try { fe0 = window.frameElement; } catch (e) {}
+    if (fe0) addEventListener('load', function(){ fe0.style.height = document.documentElement.scrollHeight + 'px'; });
+    return;
+  }
   var th = q.get('theme'); if (th === 'light' || th === 'dark') root.setAttribute('data-theme', th);
   /* 높이: host 가 높이를 안 준 것이 확실할 때만 (same-origin frameElement, 높이 ≤ 160 — CSS 기본 150 이 신호) */
   var fe = null; try { fe = window.frameElement; } catch (e) {}
@@ -130,12 +160,53 @@ def fetch(url):
     return f.read_text(encoding="utf-8")
 
 
+def measure(out, widths=(680, 760, 1000, 1400), clicks=()):
+    """srcdoc iframe(엄격 CSP) 안에서 폭마다 문서 높이를 잰다 → 매크로 높이 권장값 = 최댓값 + 4.
+    그 높이로 다시 열어 안쪽에 스크롤이 생기지 않는지(scrollHeight ≤ clientHeight)도 본다."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return {"ok": False, "error": "playwright 없음 — playwright 가 있는 python 으로 실행하세요"}
+    doc = out.read_text(encoding="utf-8")
+    host = lambda w, h: (f'<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="{CSP}">'
+                         f'<style>body{{margin:0}} iframe{{border:0;display:block;width:{w}px;height:{h}px}}</style></head>'
+                         f'<body><iframe srcdoc="{html.escape(doc, quote=True)}"></iframe></body></html>')
+    res = {}
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": 1500, "height": 1000})
+        for w in widths:
+            pg.set_content(host(w, 400)); pg.wait_for_timeout(1200)
+            fr = pg.frames[1]
+            H = "() => Math.ceil(Math.max(document.documentElement.scrollHeight, document.body.scrollHeight))"
+            hs = [fr.evaluate(H)]
+            for sel in clicks:                     # 상태마다 높이가 다르면 가장 큰 것 (단계 · 사례 선택)
+                for i in range(fr.locator(sel).count()):
+                    try:
+                        fr.locator(sel).nth(i).click(timeout=2000); pg.wait_for_timeout(120); hs.append(fr.evaluate(H))
+                    except Exception:
+                        pass
+            res[w] = max(hs)
+        rec = max(res.values()) + 4
+        scroll = {}
+        for w in widths:
+            pg.set_content(host(w, rec)); pg.wait_for_timeout(1200)
+            fr = pg.frames[1]
+            scroll[w] = fr.evaluate("() => { const e = document.scrollingElement; const inner = [...document.querySelectorAll('*')].filter(x => { const c = getComputedStyle(x); return /(auto|scroll)/.test(c.overflowY) && x.scrollHeight > x.clientHeight + 1 && x.clientHeight > 0; }).map(x => x.className || x.tagName); return {page: e.scrollHeight > e.clientHeight + 1, inner: inner.slice(0, 5)}; }")
+        b.close()
+    ok = all(not v["page"] and not v["inner"] for v in scroll.values())
+    return {"heights": res, "htmlHeight": rec, "scroll_at_htmlHeight": scroll, "ok": ok}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("html")
     ap.add_argument("--out")
     ap.add_argument("--no-host", action="store_true", help="CSP 점검용 host 페이지를 만들지 않음")
     ap.add_argument("--max-mb", type=float, default=2.0)
+    ap.add_argument("--block", help="data-block 이름 — 그 요소만 남긴 블록 버전 (<stem>.<block>.confluence.html)")
+    ap.add_argument("--measure", action="store_true", help="playwright 로 폭 680 · 760 · 1000 · 1400 에서 문서 높이를 재 매크로 높이(htmlHeight)를 권한다")
+    ap.add_argument("--click", action="append", default=[], help="--measure 때 이 선택자에 걸리는 요소를 하나씩 눌러 가며 가장 큰 높이를 잰다 (단계 버튼 · 사례 선택 등, 여러 번 가능)")
     a = ap.parse_args()
 
     src = Path(a.html).resolve()
@@ -193,9 +264,13 @@ def main():
         log["warnings"].append("데이터를 압축했지만 페이지에 loadData()(DecompressionStream) 가 없습니다 — 템플릿의 loadData 를 쓰세요")
 
     # 5. embed 런타임 — <head> 맨 앞(스타일 적용 전에 html.embed 가 붙도록)
-    s = re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + "\n<script>" + RUNTIME + "</script>", s, count=1)
+    pre = f"window.IKKEN_BLOCK={json.dumps(a.block)};\n" if a.block else ""
+    if a.block and f'data-block="{a.block}"' not in s:
+        print(json.dumps({"ok": False, "error": f'data-block="{a.block}" 요소가 페이지에 없습니다'}, ensure_ascii=False)); sys.exit(1)
+    s = re.sub(r"(<head[^>]*>)", lambda m: m.group(1) + "\n<script>" + pre + RUNTIME + "</script>", s, count=1)
 
-    out = Path(a.out) if a.out else src.with_name(src.stem + ".confluence.html")
+    stem = src.stem + (f".{a.block}" if a.block else "")
+    out = Path(a.out) if a.out else src.with_name(stem + ".confluence.html")
     out.write_text(s, encoding="utf-8")
     mb = out.stat().st_size / 1024 / 1024
     log["out"] = str(out)
@@ -203,7 +278,7 @@ def main():
 
     # 6. CSP host
     if not a.no_host:
-        host = out.with_name(src.stem + ".csp-host.html")
+        host = out.with_name(stem + ".csp-host.html")
         host.write_text(f"""<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{CSP}">
 <title>CSP host · {html.escape(src.name)}</title>
@@ -212,7 +287,9 @@ def main():
 <iframe srcdoc="{html.escape(s, quote=True)}"></iframe></div></body></html>""", encoding="utf-8")
         log["csp_host"] = str(host)
 
-    log["ok"] = mb < a.max_mb
+    if a.measure:
+        log["measure"] = measure(out, clicks=a.click)
+    log["ok"] = mb < a.max_mb and (not a.measure or log["measure"].get("ok", False))
     if not log["ok"]:
         log["error"] = f"{mb:.2f} MB ≥ {a.max_mb} MB — Confluence 가 저장하지 못합니다. 좌표 반올림 → 샘플 축소 → 라이브러리 제거 순으로 줄이세요."
     print(json.dumps(log, ensure_ascii=False, indent=1))

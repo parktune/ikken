@@ -110,7 +110,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py" status --json
 사용자가 Confluence·임베드를 말했을 때만 `guide/confluence.md` 를 읽고 따른다. 핵심은 다음과 같다.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/embed.py" <page>.html          # → <page>.confluence.html + <page>.csp-host.html
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/embed.py" <page>.html --block <이름> --measure --click <상태 버튼>   # 블로그 · 페이지 기본: 패널 블록, 스크롤 없음, 권장 높이
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/embed.py" <page>.html          # 페이지 전체 (지시가 있을 때만) → <page>.confluence.html + <page>.csp-host.html
 ```
 
 ## 8. 보고
