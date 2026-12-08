@@ -77,7 +77,7 @@ RUNTIME = r"""
     var low = innerHeight < 300, el = document.getElementById('ikken-hgt');
     if (low && !el) {
       el = document.createElement('div'); el.id = 'ikken-hgt';
-      el.textContent = '매크로 높이가 낮습니다 — Height 를 1000 으로 설정하세요';
+      el.textContent = 'Macro height is too low — set Height to 1000';
       el.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;background:#2b2418;color:#ffd08a;font:12px/18px system-ui,sans-serif;padding:2px 8px;text-align:center;border-bottom:1px solid #5a4a22';
       document.body.appendChild(el);
     } else if (!low && el) el.remove();
@@ -98,7 +98,7 @@ RUNTIME = r"""
     if (document.fullscreenEnabled) {
       /* 전체화면 버튼은 테마 버튼과 한 상자로 붙인다 — 테마 버튼 자리에 묶음(#ikbar)을 두고 [테마 | 전체화면] 순서,
          가운데 모서리는 각지게, 맞닿는 테두리는 한 줄만. 모양은 테마 버튼 것(#theme 규칙 복사 + 같은 class) */
-      var f = document.createElement('button'); f.title = '전체화면'; f.setAttribute('aria-label', '전체화면');
+      var f = document.createElement('button'); f.title = 'Fullscreen'; f.setAttribute('aria-label', 'Fullscreen');
       f.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>';
       f.onclick = function(){ document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen(); };
       var th = document.getElementById('theme');
@@ -262,6 +262,16 @@ def main():
     s = re.sub(r'<script(\s[^>]*type="application/json"[^>]*)>(.*?)</script>', rep_data, s, flags=re.S)
     if "data-encoding=\"gzip-base64\"" in s and "DecompressionStream" not in s:
         log["warnings"].append("데이터를 압축했지만 페이지에 loadData()(DecompressionStream) 가 없습니다 — 템플릿의 loadData 를 쓰세요")
+
+    # 4b. 임베드 화면 문구는 영어만 (guide/confluence.md) — 주석·데이터 블록을 뺀 나머지에 한글이 있으면 경고
+    vis = re.sub(r'<script[^>]*type="application/(?:json|octet-stream)"[^>]*>.*?</script>', "", s, flags=re.S)
+    vis = re.sub(r"<!--.*?-->|/\*.*?\*/", "", vis, flags=re.S)
+    vis = re.sub(r"(?m)^\s*//.*$|(?<=[;{}),\s])//[^\n'\"`]*$", "", vis)
+    ko = [ln.strip()[:80] for ln in vis.splitlines() if re.search(r"[\uac00-\ud7a3]", ln)]
+    if ko:
+        log["warnings"].append(f"한글 문구 {len(ko)} 줄 — Confluence 임베드는 영어만 씁니다. 예: " + " | ".join(ko[:3]))
+    if re.search(r'<html[^>]*lang="ko"', s):
+        s = re.sub(r'(<html[^>]*)lang="ko"', r'\1lang="en"', s, count=1)
 
     # 5. embed 런타임 — <head> 맨 앞(스타일 적용 전에 html.embed 가 붙도록)
     pre = f"window.IKKEN_BLOCK={json.dumps(a.block)};\n" if a.block else ""

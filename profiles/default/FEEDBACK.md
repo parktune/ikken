@@ -4,6 +4,7 @@
 
 | 날짜 | 피드백 | 반영 | 대상 |
 |---|---|---|---|
+| 2026-12-08 | Confluence 에 임베드하는 html 은 영문으로만 | `confluence.md`(붙이는 곳), `explanation.md`(언어), `scripts/embed.py`(런타임 문구 영어 · 한글 경고 · `lang="en"`) | 1020 우회전진출차로 판정 임베드 |
 | 2026-12-08 | 블로그 임베드는 스크롤바 없이 조작되는 블록으로(작은 블록 안 스크롤은 UX 를 낮춤) · 요약 · 입력 같은 bullet 은 info 패널로 | `confluence.md`(붙이는 곳 · 임베드 블록 · 런타임 블록 모드 · 블로그 본문 · API 높이), `verify.md`, `scripts/embed.py`(`--block` · `--measure` · `--click`, 런타임 `html.ikblock`) | command_start_change.html |
 | 2026-11-20 | 구성안 뒤 `만들기` / `구성 조정` 묻지 말고 바로 만들기 | 루트 `SKILL.md` 4 · `README.md` | — |
 | 2026-11-17 | 학습자용 기호·수식, 12px, 떠 있는 설명, 직접조작+오른쪽 slider, loss/IoU 가시화, 거리·facing 투영 (원문: [기록](feedback/20261117_training_workflow.md)) | guide 5개 · templates 7개 | TRAINING_WORKFLOW.html |

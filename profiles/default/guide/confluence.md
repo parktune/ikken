@@ -11,6 +11,8 @@
   - 높이가 상태마다 다르면(단계 · 사례 선택) 가장 큰 상태로 잰다(`--click <선택자>`). 여러 장 쌓이는 카드는 블록 안에서 **하나씩 고르는 선택 버튼**으로 바꿔 높이를 한 장 분으로 묶는다.
   - 좁은 폭(680–760)에서 한 열로 쌓여 높아지면, 블록 모드(`html.ikblock`)에서는 두 열을 유지하고 그림 `max-height` 를 낮춰 높이를 줄인다.
   - 이유: (2026-12-08 "confluence blog post에 첨부되는 html 임베딩 블록에서는 스크롤바 없이 interaction 할 수 있게 해. 이런 작은 블록 내에서의 scroll은 user experience를 낮춰") — 보고서 전체를 높이 1000 블록에 넣고 안쪽에서 스크롤하게 했다.
+- **임베드 HTML 의 화면 문구는 영어로만 쓴다** — 글 본문이 한국어여도 제목 · 단계 설명 · 범례 · 버튼 · 툴팁 · 패널 표 · `<title>` · `lang="en"` 전부. 한국어 원본 HTML 이 있으면 임베드용 영어판을 따로 만들어 붙인다. `embed.py` 는 한글 문구가 남으면 경고한다(주석 · 데이터 블록 제외).
+  - 이유: (2026-12-08 "앞으로 confluence page에 임베딩할 때는 html을 영문으로만 임베딩 해.")
 - 페이지 전체를 넣으라는 지시가 있을 때만: `<page>.confluence.html` 원문 + 매크로 Height `1000`.
 - 높이가 이상하면 페이지를 고치기 전에 **실제 host 부터 본다**. `getConfluencePage` (`contentFormat:"adf"`) 로 extension node 의 `parameters`(`htmlHeight` 등)를 확인한다. host 동작을 그럴듯한 가정으로 메우지 않는다.
 
